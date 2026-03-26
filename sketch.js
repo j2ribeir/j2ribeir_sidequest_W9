@@ -64,6 +64,16 @@ const MAP_START_Y = VIEWH - TILE_H * 4;
 
 // gravity
 const GRAVITY = 10;
+const MOON_GRAVITY = 1.6;
+
+// --- DEBUG ---
+let debugOpen = false;
+let debugFlags = {
+  moonGravity: false,
+  showHitboxes: false,
+  speedBoost: false,
+};
+let debugDiv, debugHintDiv;
 
 function preload() {
   // --- IMAGES ---
@@ -105,6 +115,35 @@ function setup() {
 
   // a Tiles object creates a level based on the level map array (defined at the beginning)
   new Tiles(level, 0, 0, TILE_W, TILE_H);
+
+  // --- DEBUG DOM OVERLAY ---
+  // Rendered as HTML so it stays crisp at any canvas scale
+  debugHintDiv = createElement("div", "` = debug");
+  debugHintDiv.style("position", "fixed");
+  debugHintDiv.style("top", "6px");
+  debugHintDiv.style("left", "8px");
+  debugHintDiv.style("color", "rgba(255,255,255,0.6)");
+  debugHintDiv.style("font-family", "monospace");
+  debugHintDiv.style("font-size", "11px");
+  debugHintDiv.style("pointer-events", "none");
+  debugHintDiv.style("z-index", "1000");
+
+  debugDiv = createElement("div");
+  debugDiv.style("position", "fixed");
+  debugDiv.style("top", "28px");
+  debugDiv.style("left", "8px");
+  debugDiv.style("background", "rgba(0,0,0,0.82)");
+  debugDiv.style("border", "1px solid #ffd700");
+  debugDiv.style("border-radius", "6px");
+  debugDiv.style("padding", "8px 14px 10px");
+  debugDiv.style("font-family", "monospace");
+  debugDiv.style("font-size", "13px");
+  debugDiv.style("color", "#fff");
+  debugDiv.style("line-height", "1.8");
+  debugDiv.style("min-width", "200px");
+  debugDiv.style("pointer-events", "none");
+  debugDiv.style("z-index", "1000");
+  debugDiv.style("display", "none");
 
   // --- PLAYER ---
   player = new Sprite(FRAME_W, MAP_START_Y, FRAME_W, FRAME_H); // create the player
@@ -154,6 +193,28 @@ function startMusicIfNeeded() {
 
 function keyPressed() {
   startMusicIfNeeded();
+
+  // Toggle debug panel with backtick
+  if (key === "`") {
+    debugOpen = !debugOpen;
+  }
+
+  if (debugOpen) {
+    // 1 — moon gravity
+    if (key === "1") {
+      debugFlags.moonGravity = !debugFlags.moonGravity;
+      world.gravity.y = debugFlags.moonGravity ? MOON_GRAVITY : GRAVITY;
+    }
+    // 2 — show hitboxes
+    if (key === "2") {
+      debugFlags.showHitboxes = !debugFlags.showHitboxes;
+      allSprites.debug = debugFlags.showHitboxes ? "collider" : false;
+    }
+    // 3 — speed boost
+    if (key === "3") {
+      debugFlags.speedBoost = !debugFlags.speedBoost;
+    }
+  }
 }
 
 function mousePressed() {
@@ -209,16 +270,44 @@ function draw() {
 
   // --- MOVEMENT ---
   if (!attacking) {
+    const speed = debugFlags.speedBoost ? 3.5 : 1.5;
     player.vel.x = 0;
     if (kb.pressing("left")) {
-      player.vel.x = -1.5;
+      player.vel.x = -speed;
       player.mirror.x = true;
     } else if (kb.pressing("right")) {
-      player.vel.x = 1.5;
+      player.vel.x = speed;
       player.mirror.x = false;
     }
   }
 
   // --- KEEP IN VIEW ---
   player.pos.x = constrain(player.pos.x, FRAME_W / 2, VIEWW - FRAME_W / 2);
+
+  // --- DEBUG HUD ---
+  updateDebugDiv();
+}
+
+function updateDebugDiv() {
+  if (!debugOpen) {
+    debugDiv.style("display", "none");
+    return;
+  }
+
+  const row = (k, label, on) =>
+    `<div>${on ? "🟢" : "⬜"} [${k}] ${label}: ` +
+    `<b style="color:${on ? "#4f4" : "#f66"}">${on ? "ON" : "OFF"}</b></div>`;
+
+  debugDiv.html(
+    `<div style="color:#ffd700;font-weight:bold;margin-bottom:4px;">` +
+      `DEBUG &nbsp;<span style="color:#aaa;font-size:11px">` +
+      `FPS: ${floor(frameRate())}</span></div>` +
+    `<hr style="border:none;border-top:1px solid #ffd70066;margin:2px 0 4px">` +
+    row("1", "Moon Gravity", debugFlags.moonGravity) +
+    row("2", "Show Hitboxes", debugFlags.showHitboxes) +
+    row("3", "Speed Boost", debugFlags.speedBoost) +
+    `<div style="color:#888;font-size:10px;margin-top:6px">Press \` to close</div>`
+  );
+
+  debugDiv.style("display", "block");
 }
